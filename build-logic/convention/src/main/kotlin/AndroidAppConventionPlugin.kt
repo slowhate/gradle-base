@@ -68,7 +68,7 @@ class AndroidAppConventionPlugin : Plugin<Project> {
                 create("release") {
                     // Хранилище лежит в корне проекта; пароли — в глобальном
                     // gradle.properties (C:\Users\<user>\.gradle\gradle.properties)
-                    storeFile = rootProject.file("keyApp")
+                    storeFile = rootProject.file("../keyApp")
                     storePassword = findProperty("KEYSTORE_PASS") as? String
                     keyAlias = findProperty("KEY_ALIAS") as? String
                     keyPassword = findProperty("KEYSTORE_PASS") as? String
