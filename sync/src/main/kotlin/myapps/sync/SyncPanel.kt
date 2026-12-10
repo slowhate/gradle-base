@@ -31,6 +31,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun SyncPanel(
@@ -51,6 +58,32 @@ fun SyncPanel(
     // Локальный черновик PIN: экран — источник истины, БД — хранилище.
     // Без этого асинхронный StateFlow возвращал значение с задержкой и курсор прыгал.
     var pinDraft by remember { mutableStateOf(syncPin) }
+
+    val context = LocalContext.current
+
+    // Действие, которое отложили до выдачи разрешения
+    var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val action = pendingAction
+        pendingAction = null
+        if (granted) action?.invoke()
+        // при отказе можно показать syncStatus с подсказкой — обработайте здесь
+    }
+
+    fun withLocalNetworkPermission(action: () -> Unit) {
+        val grantedNow = Build.VERSION.SDK_INT < 36 || ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_LOCAL_NETWORK
+        ) == PackageManager.PERMISSION_GRANTED
+        if (grantedNow) {
+            action()
+        } else {
+            pendingAction = action
+            permissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -116,7 +149,7 @@ fun SyncPanel(
             )
             if (!syncServerActive) {
                 Button(
-                    onClick = { onStartServer() },
+                    onClick = { withLocalNetworkPermission(onStartServer) },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Отдать данные (ждать подключение)") }
             } else {
@@ -134,7 +167,7 @@ fun SyncPanel(
                 modifier = Modifier.fillMaxWidth()
             )
             Button(
-                onClick = onReceiveSync,
+                onClick = { withLocalNetworkPermission(onReceiveSync) },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Принять данные") }
             if (syncStatus != null) {
