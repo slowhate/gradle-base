@@ -11,6 +11,8 @@ import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import android.util.Log
+import androidx.annotation.RequiresApi
+import java.net.Inet4Address
 
 // Прямая передача данных между двумя телефонами в одной Wi-Fi сети.
 // Протокол: приёмник первой строкой отправляет PIN; если совпал —
@@ -25,6 +27,7 @@ object WifiSync {
     private var activeServer: ServerSocket? = null
 
     // Локальный IPv4-адрес устройства в Wi-Fi сети — его показывает «источник»
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     fun localIp(): String? {
         return try {
             val found = mutableListOf<Pair<String, String>>()   // имя интерфейса -> IPv4
