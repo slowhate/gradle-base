@@ -10,6 +10,7 @@ import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
+import android.util.Log
 
 // Прямая передача данных между двумя телефонами в одной Wi-Fi сети.
 // Протокол: приёмник первой строкой отправляет PIN; если совпал —
@@ -25,17 +26,26 @@ object WifiSync {
 
     // Локальный IPv4-адрес устройства в Wi-Fi сети — его показывает «источник»
     fun localIp(): String? {
-        val nis = NetworkInterface.getNetworkInterfaces() ?: return null
-        while (nis.hasMoreElements()) {
-            val addrs = nis.nextElement().inetAddresses
-            while (addrs.hasMoreElements()) {
-                val addr = addrs.nextElement()
-                if (!addr.isLoopbackAddress && addr is java.net.Inet4Address) {
-                    return addr.hostAddress
+        return try {
+            val found = mutableListOf<Pair<String, String>>()   // имя интерфейса -> IPv4
+            NetworkInterface.getNetworkInterfaces()?.asIterator()?.forEach { ni ->
+                if (ni.isUp && !ni.isLoopback) {
+                    ni.inetAddresses.asIterator().forEach { addr ->
+                        if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                            found += ni.name to addr.hostAddress!!
+                        }
+                    }
                 }
             }
+            Log.d("WifiSync", "IPv4 интерфейсы: $found")
+            // предпочитаем Wi-Fi интерфейс, потом ethernet, потом любой
+            found.firstOrNull { it.first.startsWith("wlan") }?.second
+                ?: found.firstOrNull { it.first.startsWith("eth") }?.second
+                ?: found.firstOrNull()?.second
+        } catch (e: Exception) {
+            Log.e("WifiSync", "localIp() упал", e)
+            null
         }
-        return null
     }
 
     // Режим «источника»: слушает порт, проверяет PIN, отдаёт JSON.
