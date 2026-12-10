@@ -61,28 +61,21 @@ fun SyncPanel(
 
     val context = LocalContext.current
 
-    // Действие, которое отложили до выдачи разрешения
-    var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        val action = pendingAction
-        pendingAction = null
-        if (granted) action?.invoke()
-        // при отказе можно показать syncStatus с подсказкой — обработайте здесь
     }
 
     fun withLocalNetworkPermission(action: () -> Unit) {
-        val grantedNow = Build.VERSION.SDK_INT < 36 || ContextCompat.checkSelfPermission(
+        val granted = Build.VERSION.SDK_INT < 36 || ContextCompat.checkSelfPermission(
             context, Manifest.permission.ACCESS_LOCAL_NETWORK
         ) == PackageManager.PERMISSION_GRANTED
-        if (grantedNow) {
-            action()
-        } else {
-            pendingAction = action
+
+        if (!granted) {
             permissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
         }
+
+        action()
     }
 
     Column(
